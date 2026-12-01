@@ -1,0 +1,38 @@
+# Dynamically provisioned volumes.
+#
+# `retained-local-path` is the cluster's Retain reclaim policy class (the same
+# one application data uses elsewhere): deleting a claim leaves the directory
+# on the node instead of destroying the only copy of the photos. The
+# rancher.io/local-path provisioner creates the PV and its host directory on
+# first consumer — no PV is written by hand.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: piwigo-data
+  labels:
+    app.kubernetes.io/name: piwigo
+    app.kubernetes.io/component: gallery
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: retained-local-path
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: piwigo-db-data
+  labels:
+    app.kubernetes.io/name: piwigo
+    app.kubernetes.io/component: database
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: retained-local-path
+  resources:
+    requests:
+      storage: 5Gi

@@ -1,0 +1,104 @@
+# Piwigo application container (official image: nginx + PHP-FPM under s6).
+#
+# Mirrors the official piwigo-docker compose.yaml: the gallery tree lives on a
+# persistent volume at /var/www/html/piwigo, and /usr/local/bin/scripts is the
+# optional user-script mount point the entrypoint loads. Images are pinned by
+# digest so an upgrade is a reviewed commit, not a silent `latest` pull.
+#
+# PHP: the 16.5 image ships PHP 8.4 (8.4.28 at pin time), in upstream security
+# support until 2028-12-31. No end-of-life PHP is deployed.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: piwigo
+  labels:
+    app.kubernetes.io/name: piwigo
+    app.kubernetes.io/component: web
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: piwigo
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: piwigo
+        app.kubernetes.io/component: web
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: spainip-k3s
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: piwigo
+          image: docker.io/piwigo/piwigo:16.5@sha256:ab7d95dbdf8a3555332f938e6a3cf8895a37fa25391d81ed1c0edd9069cc81ae
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - { name: TZ, value: Europe/Madrid }
+            - { name: PIWIGO_UID, value: "1000" }
+            - { name: PIWIGO_GID, value: "1000" }
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 30
+            failureThreshold: 5
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          volumeMounts:
+            - name: gallery
+              mountPath: /var/www/html/piwigo
+            - name: scripts
+              mountPath: /usr/local/bin/scripts
+            - name: tmp
+              mountPath: /tmp
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: gallery
+          persistentVolumeClaim:
+            claimName: piwigo-data
+        - name: scripts
+          emptyDir: {}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 128Mi

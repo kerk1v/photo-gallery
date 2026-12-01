@@ -1,0 +1,7 @@
+*.env
+*.env.*
+!*.env.example
+kubeconfig*
+*.kubeconfig
+*.local.yaml
+.DS_Store

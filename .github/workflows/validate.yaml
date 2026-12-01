@@ -1,0 +1,53 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyYAML
+        run: pip install --disable-pip-version-check pyyaml
+
+      - name: YAML parses
+        run: |
+          python - <<'PY'
+          import glob, sys, yaml
+          bad = []
+          for f in sorted(glob.glob('fleet/**/*.yaml', recursive=True)):
+              try:
+                  list(yaml.safe_load_all(open(f)))
+              except Exception as e:
+                  bad.append(f"{f}: {e}")
+          if bad:
+              print("\n".join(bad)); sys.exit(1)
+          print(f"ok: parsed {len(glob.glob('fleet/**/*.yaml', recursive=True))} files")
+          PY
+
+      - name: No plaintext secret values committed
+        run: |
+          python - <<'PY'
+          import glob, sys, yaml
+          bad = []
+          for f in sorted(glob.glob('fleet/**/*.yaml', recursive=True)):
+              for d in yaml.safe_load_all(open(f)):
+                  if not isinstance(d, dict):
+                      continue
+                  if d.get('kind') == 'Secret':
+                      bad.append(f"{f}: plaintext Secret {d.get('metadata', {}).get('name')}")
+          if bad:
+              print("\n".join(bad)); sys.exit(1)
+          print("ok: no plaintext Secrets")
+          PY
+
+      - name: Bundle renders
+        run: kubectl kustomize fleet/piwigo > /dev/null && echo "ok: fleet/piwigo renders"

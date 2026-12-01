@@ -1,0 +1,21 @@
+# HTTPS entry point. IngressRoute is this cluster's default ingress API.
+# Traefik sets X-Forwarded-Proto/For automatically, which is what the Piwigo
+# reverse-proxy guidance requires; TLS is issued by the shared ACME resolver.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: piwigo
+  labels:
+    app.kubernetes.io/name: piwigo
+    app.kubernetes.io/component: web
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`photo.kerkhoff.es`)
+      services:
+        - name: piwigo
+          port: 80
+  tls:
+    certResolver: acmeresolver

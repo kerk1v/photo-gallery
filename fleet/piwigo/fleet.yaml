@@ -1,0 +1,5 @@
+defaultNamespace: piwigo
+kustomize:
+  dir: .
+helm:
+  takeOwnership: true
