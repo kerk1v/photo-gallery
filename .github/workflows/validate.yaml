@@ -50,4 +50,4 @@ jobs:
           PY
 
       - name: Bundle renders
-        run: kubectl kustomize fleet/piwigo > /dev/null && echo "ok: fleet/piwigo renders"
+        run: 'kubectl kustomize fleet/piwigo > /dev/null && echo "ok: fleet/piwigo renders"'
